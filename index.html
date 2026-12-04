@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>NEON DASH // Dinamik Ritim Platform Oyunu</title>
+  <style>
+    /* =========================================================================
+       1. CSS DEĞİŞKENLERİ, TEMALAR & TEMEL SIFIRLAMA
+       ========================================================================= */
+    :root {
+      --theme-primary: #00f3ff;
+      --theme-secondary: #ff007f;
+      --theme-accent: #7000ff;
+      --theme-bg-top: #050814;
+      --theme-bg-bottom: #0b1633;
+      --theme-grid: rgba(0, 243, 255, 0.12);
+      --theme-ground-top: #00f3ff;
+      --theme-ground-fill: #071329;
+      --player-color: #00f3ff;
+      --player-core: #ffffff;
+
+      --u: 1px;
+      --unit: var(--u);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    [data-theme="solar"] {
+      --theme-primary: #ffb703;
+      --theme-secondary: #fb5607;
+      --theme-accent: #ff006e;
+      --theme-bg-top: #140902;
+      --theme-bg-bottom: #2b1204;
+      --theme-grid: rgba(255, 183, 3, 0.13);
+      --theme-ground-top: #ffb703;
+      --theme-ground-fill: #1f0d03;
+    }
+
+    [data-theme="emerald"] {
+      --theme-primary: #00ff87;
+      --theme-secondary: #00b4d8;
+      --theme-accent: #60efff;
+      --theme-bg-top: #02120a;
+      --theme-bg-bottom: #062617;
+      --theme-grid: rgba(0, 255, 135, 0.12);
+      --theme-ground-top: #00ff87;
+      --theme-ground-fill: #041c10;
+    }
+
+    [data-theme="crimson"] {
+      --theme-primary: #ff2a5f;
+      --theme-secondary: #9d4edd;
+      --theme-accent: #ff9e00;
+      --theme-bg-top: #140308;
+      --theme-bg-bottom: #2a0612;
+      --theme-grid: rgba(255, 42, 95, 0.14);
+      --theme-ground-top: #ff2a5f;
+      --theme-ground-fill: #1d040c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100svh;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background-color: var(--theme-bg-top);
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      color: #ffffff;
+      touch-action: none;
+    }
+
+    /* =========================================================================
+       2. OYUN SAHNESİ & PARALAKS ARKA PLAN KATMANLARI
+       ========================================================================= */
+    #game-viewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100svh;
+      height: 100dvh;
+      overflow: hidden;
+      background: linear-gradient(180deg, var(--theme-bg-top) 0%, var(--theme-bg-bottom) 100%);
+      transition: background 0.45s ease;
+      touch-action: none;
+    }
+
+    #bg-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, var(--theme-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--theme-grid) 1px, transparent 1px);
+      background-size: calc(var(--unit) * 48) calc(var(--unit) * 48);
+      will-change: background-position;
+      pointer-events: none;
+    }
+
+    #beat-pulse {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, var(--theme-primary), transparent 68%);
+      opacity: 0.06;
+      pointer-events: none;
+      transition: opacity 0.08s ease-out;
+    }
+
+    #bg-skyline {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 22%;
+      height: 36%;
+      pointer-events: none;
+      opacity: 0.25;
+      background-repeat: repeat-x;
+      background-size: calc(var(--unit) * 420) 100%;
+      background-image: linear-gradient(90deg,
+        transparent 0%, transparent 8%,
+        var(--theme-accent) 8%, var(--theme-accent) 18%,
+        transparent 18%, transparent 28%,
+        var(--theme-primary) 28%, var(--theme-primary) 35%,
+        transparent 35%, transparent 52%,
+        var(--theme-secondary) 52%, var(--theme-secondary) 66%,
+        transparent 66%, transparent 78%,
+        var(--theme-accent) 78%, var(--theme-accent) 90%,
+        transparent 90%
+      );
+      mask-image: linear-gradient(to top, rgba(0,0,0,0.9), transparent 95%);
+      -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,0.9), transparent 95%);
+    }
+
+    /* =========================================================================
+       3. ZEMİN & DÜNYA VARLIKLARI KATMANI
+       ========================================================================= */
+    #world-layer {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    #ground {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 22%;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.04) 0px,
+          rgba(255, 255, 255, 0.04) calc(var(--unit) * 2),
+          transparent calc(var(--unit) * 2),
+          transparent calc(var(--unit) * 48)
+        ),
+        linear-gradient(180deg, var(--theme-ground-fill) 0%, #02040a 100%);
+      border-top: calc(var(--unit) * 3) solid var(--theme-ground-top);
+      box-shadow: 0 calc(var(--unit) * -4) calc(var(--unit) * 18) var(--theme-ground-top);
+      z-index: 15;
+    }
+
+    /* =========================================================================
+       4. OYUNCU KÜPÜ & İZ PARÇACIKLARI
+       ========================================================================= */
+    #player {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: calc(var(--unit) * 36);
+      height: calc(var(--unit) * 36);
+      z-index: 20;
+      will-change: transform;
+    }
+
+    #player-body {
+      width: 100%;
+      height: 100%;
+      border-radius: calc(var(--unit) * 5);
+      background: linear-gradient(135deg, var(--player-color), #0a0f1e 85%);
+      border: calc(var(--unit) * 2.5) solid var(--player-core);
+      box-shadow:
+        0 0 calc(var(--unit) * 14) var(--player-color),
+        inset 0 0 calc(var(--unit) * 8) var(--player-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      will-change: transform;
+    }
+
+    #player-body::before {
+      content: '';
+      position: absolute;
+      top: 24%;
+      right: 16%;
+      width: 44%;
+      height: 22%;
+      background: var(--player-core);
+      border-radius: calc(var(--unit) * 2);
+      box-shadow: 0 0 calc(var(--unit) * 6) #ffffff;
+    }
+
+    #player-body::after {
+      content: '';
+      position: absolute;
+      bottom: 22%;
+      left: 18%;
+      right: 18%;
+      height: 14%;
+      background: var(--player-color);
+      border-radius: calc(var(--unit) * 2);
+    }
+
+    .trail-dot {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: calc(var(--unit) * 3);
+      background: var(--player-color);
+      box-shadow: 0 0 calc(var(--unit) * 8) var(--player-color);
+      pointer-events: none;
+      z-index: 18;
+      will-change: transform, opacity;
+    }
+
+    /* =========================================================================
+       5. SAF CSS ENGELLER & ETKİLEŞİMLİ ÖĞELER
+       ========================================================================= */
+    .entity {
+      position: absolute;
+      top: 0;
+      left: 0;
+      will-change: transform;
+      z-index: 16;
+    }
+
+    .spike-cluster {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+
+    .laser-spike {
+      width: calc(var(--unit) * 30);
+      height: calc(var(--unit) * 34);
+      position: relative;
+      clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+      background: linear-gradient(180deg, #ffffff 0%, #ff2a5f 35%, #7a0026 100%);
+      filter: drop-shadow(0 0 calc(var(--unit) * 6) #ff2a5f);
+    }
+
+    .laser-spike::after {
+      content: '';
+      position: absolute;
+      inset: calc(var(--unit) * 4) calc(var(--unit) * 6) 0;
+      clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+      background: linear-gradient(180deg, #ffffff 0%, #ff8fa3 70%, transparent 100%);
+    }
+
+    @keyframes spin-saw {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .sawblade {
+      border-radius: 50%;
+      background: conic-gradient(
+        from 0deg,
+        #ff0055 0deg 22deg,
+        #1a0510 22deg 45deg,
+        #ff0055 45deg 67deg,
+        #1a0510 67deg 90deg,
+        #ff0055 90deg 112deg,
+        #1a0510 112deg 135deg,
+        #ff0055 135deg 157deg,
+        #1a0510 157deg 180deg,
+        #ff0055 180deg 202deg,
+        #1a0510 202deg 225deg,
+        #ff0055 225deg 247deg,
+        #1a0510 247deg 270deg,
+        #ff0055 270deg 292deg,
+        #1a0510 292deg 315deg,
+        #ff0055 315deg 337deg,
+        #1a0510 337deg 360deg
+      );
+      border: calc(var(--unit) * 2) solid #ff7597;
+      box-shadow: 0 0 calc(var(--unit) * 16) #ff0055;
+      animation: spin-saw 0.65s linear infinite;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sawblade::after {
+      content: '';
+      width: 38%;
+      height: 38%;
+      border-radius: 50%;
+      background: #0b0308;
+      border: calc(var(--unit) * 2) solid #ffffff;
+      box-shadow: 0 0 calc(var(--unit) * 6) #ffffff;
+    }
+
+    @keyframes pad-pulse {
+      0%, 100% { transform: scaleY(1); filter: brightness(1); }
+      50% { transform: scaleY(1.25); filter: brightness(1.3); }
+    }
+
+    .jump-pad {
+      border-radius: calc(var(--unit) * 6) calc(var(--unit) * 6) 0 0;
+      background: linear-gradient(180deg, #fff3b0 0%, #ffbe0b 55%, #fb5607 100%);
+      border-top: calc(var(--unit) * 2.5) solid #ffffff;
+      box-shadow: 0 calc(var(--unit) * -4) calc(var(--unit) * 14) #ffbe0b;
+      transform-origin: bottom center;
+      animation: pad-pulse 0.55s ease-in-out infinite;
+    }
+
+    .platform-block {
+      border-radius: calc(var(--unit) * 4);
+      background: linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(10,18,36,0.92) 35%, #050914 100%);
+      border: calc(var(--unit) * 2) solid var(--theme-primary);
+      border-top: calc(var(--unit) * 3.5) solid #ffffff;
+      box-shadow:
+        0 0 calc(var(--unit) * 12) var(--theme-primary),
+        inset 0 0 calc(var(--unit) * 8) rgba(255,255,255,0.15);
+    }
+
+    .plasma-piston {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .piston-rod {
+      width: 36%;
+      flex: 1;
+      background: repeating-linear-gradient(
+        180deg,
+        #2b2d42 0px,
+        #2b2d42 calc(var(--unit) * 5),
+        #8d99ae calc(var(--unit) * 5),
+        #8d99ae calc(var(--unit) * 9)
+      );
+      border-left: calc(var(--unit) * 1.5) solid #edf2f4;
+      border-right: calc(var(--unit) * 1.5) solid #edf2f4;
+    }
+
+    .piston-head {
+      width: 100%;
+      height: calc(var(--unit) * 24);
+      border-radius: calc(var(--unit) * 4);
+      background: linear-gradient(180deg, #b5179e 0%, #f72585 65%, #ffffff 100%);
+      border: calc(var(--unit) * 2) solid #ffffff;
+      box-shadow: 0 calc(var(--unit) * 4) calc(var(--unit) * 16) #f72585;
+    }
+
+    @keyframes lava-glow {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.35); }
+    }
+
+    .lava-pit {
+      background: linear-gradient(180deg, #fff3b0 0%, #ff5400 28%, #9e0059 100%);
+      border-top: calc(var(--unit) * 3) solid #ffffff;
+      box-shadow:
+        0 calc(var(--unit) * -6) calc(var(--unit) * 18) #ff5400,
+        inset 0 calc(var(--unit) * 4) calc(var(--unit) * 10) #ffbd00;
+      animation: lava-glow 0.7s ease-in-out infinite;
+      z-index: 17;
+    }
+
+    @keyframes pulse-gate-hum {
+      0%, 100% { box-shadow: 0 0 calc(var(--unit) * 14) #00f3ff, inset 0 0 calc(var(--unit) * 10) #ffffff; }
+      50% { box-shadow: 0 0 calc(var(--unit) * 26) #ff007f, inset 0 0 calc(var(--unit) * 16) #00f3ff; }
+    }
+
+    .pulse-gate {
+      border-radius: calc(var(--unit) * 8);
+      border: calc(var(--unit) * 2.5) solid #ffffff;
+      background: linear-gradient(180deg, rgba(0, 243, 255, 0.22), rgba(255, 0, 127, 0.35), rgba(0, 243, 255, 0.22));
+      animation: pulse-gate-hum 0.45s ease-in-out infinite;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 16;
+    }
+
+    .pulse-gate::after {
+      content: '⚡';
+      font-size: calc(var(--unit) * 18);
+      filter: drop-shadow(0 0 calc(var(--unit) * 6) #ffffff);
+    }
+
+    /* =========================================================================
+       6. RESPONSIVE ÜST GÖSTERGE PANELİ (HUD)
+       ========================================================================= */
+    #hud {
+      position: absolute;
+      top: max(clamp(8px, 1.8vh, 20px), var(--safe-top));
+      left: max(clamp(10px, 2.2vw, 26px), var(--safe-left));
+      right: max(clamp(10px, 2.2vw, 26px), var(--safe-right));
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: clamp(6px, 1.2vw, 14px);
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    @media (max-width: 560px) {
+      #hud {
+        grid-template-columns: 1fr auto;
+        row-gap: 6px;
+      }
+      .level-hud {
+        grid-column: 1 / -1;
+        order: 3;
+        width: 100%;
+        min-width: 0;
+      }
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: clamp(6px, 1.2vw, 14px);
+    }
+
+    .hud-group.right {
+      justify-content: flex-end;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: rgba(6, 12, 26, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: clamp(6px, 1vh, 10px) clamp(10px, 1.6vw, 16px);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-label {
+      font-size: clamp(9px, 1.1vw, 11px);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: rgba(255, 255, 255, 0.6);
+      font-weight: 700;
+    }
+
+    .hud-value {
+      font-size: clamp(14px, 2.2vw, 22px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--theme-primary);
+      text-shadow: 0 0 10px var(--theme-primary);
+      line-height: 1.15;
+    }
+
+    .level-hud {
+      min-width: clamp(130px, 26vw, 280px);
+      align-items: center;
+    }
+
+    .level-header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      font-size: clamp(10px, 1.2vw, 12px);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: clamp(6px, 0.9vh, 9px);
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    #progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--theme-secondary), var(--theme-primary));
+      box-shadow: 0 0 10px var(--theme-primary);
+      transition: width 0.1s linear;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: rgba(6, 12, 26, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      border-radius: 12px;
+      padding: clamp(8px, 1.2vh, 11px) clamp(10px, 1.4vw, 14px);
+      font-size: clamp(12px, 1.4vw, 14px);
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--theme-primary);
+      box-shadow: 0 0 12px var(--theme-primary);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.94);
+    }
+
+    #level-banner {
+      position: absolute;
+      top: 22%;
+      left: 50%;
+      transform: translate(-50%, -20px) scale(0.9);
+      background: rgba(5, 10, 24, 0.88);
+      border: 2px solid var(--theme-primary);
+      box-shadow: 0 0 28px var(--theme-primary);
+      padding: clamp(10px, 1.5vh, 14px) clamp(20px, 3vw, 34px);
+      border-radius: 16px;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 35;
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #level-banner.show {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    #mechanic-badge {
+      position: absolute;
+      top: calc(max(clamp(8px, 1.8vh, 20px), var(--safe-top)) + clamp(52px, 7.2vh, 66px));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(6, 12, 26, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      padding: 4px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: clamp(9px, 1.2vw, 12px);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      z-index: 29;
+      pointer-events: none;
+      max-width: calc(100vw - 24px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    @media (max-width: 560px) {
+      #mechanic-badge {
+        top: calc(max(clamp(8px, 1.8vh, 20px), var(--safe-top)) + 98px);
+      }
+    }
+
+    #mechanic-badge .tier-tag {
+      color: #050814;
+      background: var(--theme-primary);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    #mechanic-badge .mech-name {
+      color: #ffffff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* =========================================================================
+       7. MOBİL / DOKUNMATİK ZIPLAMA BUTONU
+       ========================================================================= */
+    #mobile-jump-btn {
+      position: absolute;
+      right: max(clamp(16px, 4vw, 34px), var(--safe-right));
+      bottom: max(clamp(16px, 4vh, 32px), var(--safe-bottom));
+      width: clamp(72px, 15vw, 94px);
+      height: clamp(72px, 15vw, 94px);
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.28), rgba(6,12,26,0.72));
+      border: 2.5px solid var(--theme-primary);
+      box-shadow: 0 0 22px rgba(0, 243, 255, 0.35), inset 0 0 14px var(--theme-primary);
+      color: #ffffff;
+      font-size: clamp(11px, 1.5vw, 14px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      z-index: 32;
+      cursor: pointer;
+      opacity: 0.86;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      touch-action: none;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, opacity 0.15s ease;
+    }
+
+    @media (pointer: coarse), (max-width: 900px) {
+      #mobile-jump-btn {
+        display: flex;
+      }
+    }
+
+    #mobile-jump-btn.active {
+      transform: scale(0.9);
+      opacity: 1;
+      background: var(--theme-primary);
+      color: #050814;
+      box-shadow: 0 0 32px var(--theme-primary);
+    }
+
+    /* =========================================================================
+       8. BAŞLANGIÇ & OYUN SONU EKRANLARI
+       ========================================================================= */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      background: rgba(4, 7, 18, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(12px, var(--safe-top)) max(12px, var(--safe-right)) max(12px, var(--safe-bottom)) max(12px, var(--safe-left));
+      z-index: 50;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .menu-card {
+      width: 100%;
+      max-width: 760px;
+      max-height: 92dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background: linear-gradient(160deg, rgba(14, 22, 46, 0.95), rgba(6, 10, 22, 0.98));
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75), 0 0 32px rgba(0, 243, 255, 0.15);
+      border-radius: 24px;
+      padding: clamp(16px, 3vw, 30px);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: clamp(12px, 2vh, 20px);
+    }
+
+    .game-title {
+      text-align: center;
+      font-size: clamp(28px, 5.5vw, 52px);
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      line-height: 1.05;
+      background: linear-gradient(90deg, #ffffff, var(--theme-primary), var(--theme-secondary));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 18px var(--theme-primary));
+    }
+
+    .game-subtitle {
+      text-align: center;
+      font-size: clamp(11px, 1.5vw, 14px);
+      color: rgba(255, 255, 255, 0.72);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    .customizer-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: clamp(12px, 2vw, 20px);
+      align-items: center;
+    }
+
+    @media (min-width: 640px) {
+      .customizer-grid {
+        grid-template-columns: 180px 1fr;
+      }
+    }
+
+    @media (max-height: 500px) and (orientation: landscape) {
+      .menu-card {
+        padding: 12px 18px;
+        gap: 10px;
+        max-width: 92vw;
+      }
+      .customizer-grid {
+        grid-template-columns: 130px 1fr;
+        gap: 12px;
+      }
+      .preview-box {
+        height: 110px !important;
+      }
+    }
+
+    .preview-box {
+      height: clamp(120px, 20vh, 165px);
+      border-radius: 18px;
+      background: linear-gradient(180deg, var(--theme-bg-top), var(--theme-bg-bottom));
+      border: 1.5px solid var(--theme-primary);
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.65), 0 0 16px rgba(0, 243, 255, 0.2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .preview-floor {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 24%;
+      background: var(--theme-ground-fill);
+      border-top: 2px solid var(--theme-ground-top);
+    }
+
+    @keyframes preview-hop {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      45% { transform: translateY(-28px) rotate(90deg); }
+      85% { transform: translateY(0) rotate(180deg); }
+    }
+
+    .preview-cube {
+      width: 42px;
+      height: 42px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, var(--player-color), #0a0f1e 85%);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 16px var(--player-color);
+      position: relative;
+      z-index: 2;
+      margin-bottom: 14px;
+      animation: preview-hop 1.4s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+    }
+
+    .preview-cube::before {
+      content: '';
+      position: absolute;
+      top: 24%;
+      right: 16%;
+      width: 44%;
+      height: 22%;
+      background: #ffffff;
+      border-radius: 2px;
+    }
+
+    .selector-stack {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(10px, 1.6vh, 14px);
+    }
+
+    .section-label {
+      font-size: clamp(11px, 1.3vw, 12px);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: rgba(255, 255, 255, 0.78);
+      margin-bottom: 6px;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+    }
+
+    .theme-btn {
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 8px 6px;
+      color: #ffffff;
+      font-size: clamp(11px, 1.2vw, 12px);
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+    }
+
+    .theme-btn .swatch {
+      width: 24px;
+      height: 8px;
+      border-radius: 99px;
+    }
+
+    .theme-btn.active {
+      border-color: var(--theme-primary);
+      background: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 0 14px var(--theme-primary);
+    }
+
+    .color-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(32px, 40px));
+      gap: 8px;
+      align-items: center;
+    }
+
+    .color-dot {
+      cursor: pointer;
+      width: clamp(26px, 4vw, 32px);
+      height: clamp(26px, 4vw, 32px);
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .color-dot.active {
+      transform: scale(1.16);
+      border-color: #ffffff;
+      box-shadow: 0 0 14px #ffffff;
+    }
+
+    .primary-cta {
+      cursor: pointer;
+      width: 100%;
+      padding: clamp(12px, 2vh, 16px);
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(90deg, var(--theme-secondary), var(--theme-primary));
+      color: #040712;
+      font-size: clamp(15px, 2.2vw, 20px);
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      box-shadow: 0 0 24px var(--theme-primary);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.12);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.98);
+    }
+
+    .controls-hint {
+      text-align: center;
+      font-size: clamp(11px, 1.3vw, 13px);
+      color: rgba(255, 255, 255, 0.65);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: clamp(10px, 1.6vh, 14px) 8px;
+      text-align: center;
+    }
+
+    .stat-card .val {
+      font-size: clamp(18px, 3vw, 28px);
+      font-weight: 900;
+      color: var(--theme-primary);
+    }
+
+    .stat-card .lbl {
+      font-size: clamp(10px, 1.1vw, 11px);
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.65);
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-viewport">
+    <!-- Paralaks Arka Plan Katmanları -->
+    <div id="bg-grid"></div>
+    <div id="beat-pulse"></div>
+    <div id="bg-skyline"></div>
+
+    <!-- Dinamik Engeller ve İz Parçacıkları -->
+    <div id="world-layer"></div>
+
+    <!-- Oyuncu Küpü -->
+    <div id="player">
+      <div id="player-body"></div>
+    </div>
+
+    <!-- Zemin -->
+    <div id="ground"></div>
+
+    <!-- Seviye Atlama Bildirimi -->
+    <div id="level-banner">
+      <div style="font-size: 11px; letter-spacing: 0.14em; color: var(--theme-primary); font-weight: 800;">YENİ ZORLUK SEVİYESİ</div>
+      <div id="level-banner-title" style="font-size: clamp(18px, 2.8vw, 26px); font-weight: 900; margin-top: 2px;">SEVİYE 2 // AŞIRI YÜKLEME</div>
+    </div>
+
+    <!-- Responsive Üst Gösterge Paneli (HUD) -->
+    <header id="hud">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">Skor</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Rekor</span>
+          <span id="hud-best" class="hud-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-pill level-hud">
+        <div class="level-header">
+          <span id="hud-level" style="color: var(--theme-primary);">SVY 1 • BAŞLANGIÇ SEKTÖRÜ</span>
+          <span id="hud-pct" style="color: rgba(255,255,255,0.75);">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-group right">
+        <button id="audio-toggle-btn" class="hud-btn" title="Sesi Aç/Kapat">🔊</button>
+        <button id="pause-btn" class="hud-btn" title="Menü">☰</button>
+      </div>
+    </header>
+
+    <!-- Kademe & Sıradaki Engel Rozeti -->
+    <div id="mechanic-badge">
+      <span id="hud-tier-badge" class="tier-tag">KADEME 1/6</span>
+      <span id="hud-incoming-mech" class="mech-name">SIRADAKİ: TEKLİ & ÇİFTLİ LAZER DİKENİ</span>
+    </div>
+
+    <!-- Mobil Dokunmatik Zıplama Butonu -->
+    <button id="mobile-jump-btn" aria-label="Zıpla">
+      <span style="font-size: 18px; line-height: 1;">▲</span>
+      <span>ZIPLA</span>
+    </button>
+
+    <!-- =====================================================================
+         BAŞLANGIÇ EKRANI & TEMA / RENK SEÇİCİ
+         ===================================================================== -->
+    <section id="start-screen" class="overlay-screen">
+      <div class="menu-card">
+        <div>
+          <h1 class="game-title">NEON DASH</h1>
+          <p class="game-subtitle">Ritim Platform Oyunu • 6 Kademeli Evrimleşen Engel Sistemi</p>
+        </div>
+
+        <div class="customizer-grid">
+          <!-- Canlı Küp & Tema Önizleme -->
+          <div class="preview-box">
+            <div class="preview-cube"></div>
+            <div class="preview-floor"></div>
+            <span style="position: absolute; top: 8px; left: 10px; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; opacity: 0.65;">CANLI ÖNİZLEME</span>
+          </div>
+
+          <!-- Tema & Küp Rengi Kontrolleri -->
+          <div class="selector-stack">
+            <div>
+              <div class="section-label">1. Dünya Temasını Seç</div>
+              <div class="theme-grid">
+                <button class="theme-btn active" data-theme-val="cyber">
+                  <span class="swatch" style="background: linear-gradient(90deg, #00f3ff, #ff007f);"></span>
+                  <span>Siber Camgöbeği</span>
+                </button>
+                <button class="theme-btn" data-theme-val="solar">
+                  <span class="swatch" style="background: linear-gradient(90deg, #ffb703, #fb5607);"></span>
+                  <span>Güneş Altını</span>
+                </button>
+                <button class="theme-btn" data-theme-val="emerald">
+                  <span class="swatch" style="background: linear-gradient(90deg, #00ff87, #00b4d8);"></span>
+                  <span>Zümrüt Matris</span>
+                </button>
+                <button class="theme-btn" data-theme-val="crimson">
+                  <span class="swatch" style="background: linear-gradient(90deg, #ff2a5f, #9d4edd);"></span>
+                  <span>Kızıl Sentez</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-label">2. Küp Çekirdek Rengi</div>
+              <div class="color-row">
+                <button class="color-dot active" data-color="#00f3ff" style="background: #00f3ff;" aria-label="Camgöbeği"></button>
+                <button class="color-dot" data-color="#ff007f" style="background: #ff007f;" aria-label="Pembe"></button>
+                <button class="color-dot" data-color="#ffb703" style="background: #ffb703;" aria-label="Altın"></button>
+                <button class="color-dot" data-color="#00ff87" style="background: #00ff87;" aria-label="Zümrüt"></button>
+                <button class="color-dot" data-color="#b5179e" style="background: #b5179e;" aria-label="Mor"></button>
+                <button class="color-dot" data-color="#ffffff" style="background: #ffffff;" aria-label="Saf Beyaz"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button id="start-btn" class="primary-cta">OYUNA BAŞLA</button>
+
+        <p class="controls-hint">
+          Masaüstü: <strong>BOŞLUK / W / YUKARI OK</strong> (Basılı Tut) &nbsp;•&nbsp; Mobil: <strong>EKRANA DOKUN</strong> veya <strong>ZIPLA</strong>
+        </p>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         OYUN SONU (GAME OVER) EKRANI
+         ===================================================================== -->
+    <section id="gameover-screen" class="overlay-screen hidden">
+      <div class="menu-card" style="max-width: 520px; text-align: center;">
+        <div>
+          <h2 class="game-title" style="font-size: clamp(26px, 5vw, 42px);">SİSTEM ÇÖKTÜ</h2>
+          <p id="crash-reason" class="game-subtitle" style="color: #ff7597;">Lazer Dikenine Çarptın</p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div id="final-score" class="val">0</div>
+            <div class="lbl">Skor</div>
+          </div>
+          <div class="stat-card">
+            <div id="final-best" class="val">0</div>
+            <div class="lbl">En İyi Skor</div>
+          </div>
+          <div class="stat-card">
+            <div id="final-level" class="val">SVY 1</div>
+            <div class="lbl">Ulaşılan Kademe</div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <button id="menu-btn" class="hud-btn" style="padding: 14px; font-size: 14px; justify-content: center;">TEMA & MENÜ</button>
+          <button id="retry-btn" class="primary-cta" style="font-size: 15px;">TEKRAR OYNA</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. WEB AUDIO API PROSEDÜREL SES VE RİTİM MOTORU
+       ========================================================================= */
+    class NeonAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.isPlayingMusic = false;
+        this.step = 0;
+        this.beatTimer = 0;
+        this.bassNotes = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playTone(freq, type, duration, gainVal, slideTo = null) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playJump() {
+        this.playTone(260, 'square', 0.14, 0.11, 620);
+      }
+
+      playPadBoost() {
+        this.playTone(340, 'sawtooth', 0.24, 0.14, 980);
+      }
+
+      playLevelUp() {
+        this.playTone(440, 'triangle', 0.12, 0.14);
+        setTimeout(() => this.playTone(554.37, 'triangle', 0.12, 0.14), 85);
+        setTimeout(() => this.playTone(659.25, 'triangle', 0.22, 0.16), 170);
+      }
+
+      playCrash() {
+        this.playTone(160, 'sawtooth', 0.36, 0.2, 36);
+      }
+
+      updateMusic(dt, tier, onBeat) {
+        if (!this.isPlayingMusic) return;
+        const bpm = 128 + (tier - 1) * 6;
+        const stepInterval = 60 / bpm / 2;
+        this.beatTimer += dt;
+        if (this.beatTimer >= stepInterval) {
+          this.beatTimer -= stepInterval;
+          const note = this.bassNotes[this.step % this.bassNotes.length];
+          if (this.step % 2 === 0) {
+            this.playTone(note, 'triangle', 0.13, 0.08, note * 0.85);
+            if (onBeat) onBeat();
+          } else {
+            this.playTone(note * 2, 'sine', 0.07, 0.04);
+          }
+          this.step++;
+        }
+      }
+    }
+
+    /* =========================================================================
+       2. 6 KADEMELİ PROGRESİF ZORLUK VE 9 FARKLI ENGEL ARKETİPİ
+       ========================================================================= */
+    const LEVELS = [
+      { id: 1, name: 'BAŞLANGIÇ SEKTÖRÜ', minDist: 0,     maxDist: 900,   baseSpeed: 385, maxSpeed: 420, gapMin: 275, gapMax: 380 },
+      { id: 2, name: 'AŞIRI YÜKLEME',     minDist: 900,   maxDist: 2100,  baseSpeed: 420, maxSpeed: 465, gapMin: 255, gapMax: 345 },
+      { id: 3, name: 'PLAZMA ÇEKİRDEĞİ',  minDist: 2100,  maxDist: 3600,  baseSpeed: 465, maxSpeed: 515, gapMin: 235, gapMax: 320 },
+      { id: 4, name: 'HİPER MATRİS',      minDist: 3600,  maxDist: 5400,  baseSpeed: 515, maxSpeed: 565, gapMin: 220, gapMax: 300 },
+      { id: 5, name: 'KUANTUM TÜNELİ',    minDist: 5400,  maxDist: 7600,  baseSpeed: 565, maxSpeed: 615, gapMin: 205, gapMax: 280 },
+      { id: 6, name: 'OMEGA TEKİLLİĞİ',   minDist: 7600,  maxDist: 11000, baseSpeed: 615, maxSpeed: 685, gapMin: 195, gapMax: 265 }
+    ];
+
+    const OBSTACLE_ARCHETYPES = [
+      { id: 'single_double_spikes', label: 'TEKLİ & ÇİFTLİ LAZER DİKENİ',    minTier: 1 },
+      { id: 'triple_spike_barrage', label: 'ÜÇLÜ GENİŞ DİKEN BARAJI',       minTier: 1 },
+      { id: 'pad_high_wall',        label: 'SARI TRAMBOLİN + YÜKSEK DUVAR',  minTier: 2 },
+      { id: 'platform_top_spike',   label: 'ÜSTÜ DİKENLİ HAVADA PLATFORM',   minTier: 2 },
+      { id: 'low_hover_sawblade',   label: 'ALÇAK UÇAN DÖNER TESTERE',      minTier: 3 },
+      { id: 'needle_eye_corridor',  label: 'ÇİFT KATLI İĞNE DELİĞİ KORİDORU', minTier: 3 },
+      { id: 'oscillating_piston',   label: 'SALINIMLI PLAZMA PİSTONU',       minTier: 4 },
+      { id: 'lava_island_hop',      label: 'LAV ÇUKURU & MİNİ ADA SIÇRAYIŞI', minTier: 5 },
+      { id: 'pulse_gate_gauntlet',  label: 'HIZ KAPISI + DİKEN PARKURU',     minTier: 6 }
+    ];
+
+    /* =========================================================================
+       3. ANA OYUN KONTROLCÜSÜ VE RESPONSIVE ÖLÇEKLEME MOTORU
+       ========================================================================= */
+    class NeonDashGame {
+      constructor() {
+        this.viewport = document.getElementById('game-viewport');
+        this.worldLayer = document.getElementById('world-layer');
+        this.playerEl = document.getElementById('player');
+        this.playerBody = document.getElementById('player-body');
+        this.bgGrid = document.getElementById('bg-grid');
+        this.bgSkyline = document.getElementById('bg-skyline');
+        this.beatPulse = document.getElementById('beat-pulse');
+
+        this.audio = new NeonAudioEngine();
+
+        this.scale = 1;
+        this.viewW = 1000;
+        this.viewH = 640;
+        this.virtualWidth = 1000;
+        this.virtualHeight = 640;
+        this.groundY = 500;
+
+        this.PLAYER_SIZE = 36;
+        this.GRAVITY = 2750;
+        this.JUMP_VELOCITY = -790;
+        this.PAD_VELOCITY = -1080;
+
+        this.state = 'MENU';
+        this.score = 0;
+        this.bestScore = parseInt(localStorage.getItem('neondash_best') || '0', 10);
+        this.distance = 0;
+        this.currentLevel = 1;
+        this.lastTime = 0;
+        this.bgScroll = 0;
+        this.skylineScroll = 0;
+
+        this.jumpHeld = false;
+        this.jumpBufferTimer = 0;
+
+        this.player = {
+          x: 130,
+          y: 0,
+          vy: 0,
+          rotation: 0,
+          onGround: true
+        };
+
+        this.entities = [];
+        this.nextSpawnX = 750;
+        this.trailTimer = 0;
+        this.elapsedTime = 0;
+        this.speedBoostTimer = 0;
+        this.shuffleBag = [];
+        this.lastArchetypeId = null;
+        this.upcomingMechanicLabel = 'TEKLİ & ÇİFTLİ LAZER DİKENİ';
+
+        this.bindEvents();
+        this.handleResize();
+        this.updateHud();
+        this.resetPlayerPosition();
+
+        requestAnimationFrame((t) => this.loop(t));
+      }
+
+      handleResize() {
+        const rect = this.viewport.getBoundingClientRect();
+        this.viewW = Math.max(280, rect.width || window.innerWidth);
+        this.viewH = Math.max(280, rect.height || window.innerHeight);
+
+        const isPortrait = this.viewH > this.viewW;
+        const widthBasis = isPortrait ? this.viewW / 9.2 : this.viewW / 16;
+        const heightBasis = this.viewH / 9;
+        const rawBasis = Math.min(widthBasis, heightBasis);
+
+        this.scale = Math.max(0.46, Math.min(1.65, rawBasis / 72));
+
+        document.documentElement.style.setProperty('--u', `${this.scale}px`);
+        document.documentElement.style.setProperty('--unit', `${this.scale}px`);
+
+        this.virtualWidth = this.viewW / this.scale;
+        this.virtualHeight = this.viewH / this.scale;
+        this.groundY = this.virtualHeight * 0.78;
+
+        this.player.x = Math.min(175, Math.max(52, this.virtualWidth * 0.15));
+
+        if (this.state !== 'PLAYING') {
+          this.resetPlayerPosition();
+        } else if (this.player.y + this.PLAYER_SIZE > this.groundY) {
+          this.player.y = this.groundY - this.PLAYER_SIZE;
+        }
+      }
+
+      resetPlayerPosition() {
+        this.player.y = this.groundY - this.PLAYER_SIZE;
+        this.player.vy = 0;
+        this.player.rotation = 0;
+        this.player.onGround = true;
+        this.renderPlayer();
+      }
+
+      bindEvents() {
+        if ('ResizeObserver' in window) {
+          this.resizeObserver = new ResizeObserver(() => this.handleResize());
+          this.resizeObserver.observe(this.viewport);
+        }
+        window.addEventListener('resize', () => this.handleResize());
+        window.addEventListener('orientationchange', () => setTimeout(() => this.handleResize(), 120));
+
+        window.addEventListener('keydown', (e) => {
+          if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
+            e.preventDefault();
+            if (this.state === 'MENU' || this.state === 'GAMEOVER') {
+              this.startGame();
+              return;
+            }
+            if (!this.jumpHeld) {
+              this.jumpBufferTimer = 0.12;
+            }
+            this.jumpHeld = true;
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
+            this.jumpHeld = false;
+          }
+        });
+
+        const mobileBtn = document.getElementById('mobile-jump-btn');
+        const pressJump = (e) => {
+          if (e.cancelable) e.preventDefault();
+          e.stopPropagation();
+          mobileBtn.classList.add('active');
+          if (!this.jumpHeld) this.jumpBufferTimer = 0.12;
+          this.jumpHeld = true;
+        };
+        const releaseJump = (e) => {
+          if (e && e.cancelable) e.preventDefault();
+          mobileBtn.classList.remove('active');
+          this.jumpHeld = false;
+        };
+
+        mobileBtn.addEventListener('pointerdown', pressJump);
+        mobileBtn.addEventListener('pointerup', releaseJump);
+        mobileBtn.addEventListener('pointercancel', releaseJump);
+        mobileBtn.addEventListener('pointerleave', releaseJump);
+        mobileBtn.addEventListener('touchstart', pressJump, { passive: false });
+        mobileBtn.addEventListener('touchend', releaseJump, { passive: false });
+
+        const stagePress = (e) => {
+          if (this.state !== 'PLAYING') return;
+          if (e.target.closest('button') || e.target.closest('.overlay-screen')) return;
+          if (e.cancelable) e.preventDefault();
+          if (!this.jumpHeld) this.jumpBufferTimer = 0.12;
+          this.jumpHeld = true;
+        };
+
+        this.viewport.addEventListener('pointerdown', stagePress);
+        this.viewport.addEventListener('touchstart', stagePress, { passive: false });
+
+        window.addEventListener('pointerup', () => {
+          this.jumpHeld = false;
+          mobileBtn.classList.remove('active');
+        });
+        window.addEventListener('touchend', () => {
+          this.jumpHeld = false;
+          mobileBtn.classList.remove('active');
+        });
+
+        document.querySelectorAll('.theme-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.theme-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            const theme = btn.dataset.themeVal;
+            if (theme === 'cyber') {
+              document.documentElement.removeAttribute('data-theme');
+            } else {
+              document.documentElement.setAttribute('data-theme', theme);
+            }
+          });
+        });
+
+        document.querySelectorAll('.color-dot').forEach((dot) => {
+          dot.addEventListener('click', () => {
+            document.querySelectorAll('.color-dot').forEach((d) => d.classList.remove('active'));
+            dot.classList.add('active');
+            const color = dot.dataset.color;
+            document.documentElement.style.setProperty('--player-color', color);
+          });
+        });
+
+        document.getElementById('start-btn').addEventListener('click', () => this.startGame());
+        document.getElementById('retry-btn').addEventListener('click', () => this.startGame());
+        document.getElementById('menu-btn').addEventListener('click', () => this.showMenu());
+        document.getElementById('pause-btn').addEventListener('click', () => this.showMenu());
+
+        document.getElementById('audio-toggle-btn').addEventListener('click', () => {
+          this.audio.init();
+          const muted = this.audio.toggleMute();
+          document.getElementById('audio-toggle-btn').textContent = muted ? '🔇' : '🔊';
+        });
+      }
+
+      startGame() {
+        this.audio.init();
+        this.audio.isPlayingMusic = true;
+        this.audio.step = 0;
+
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('gameover-screen').classList.add('hidden');
+
+        this.worldLayer.innerHTML = '';
+        this.entities = [];
+
+        this.distance = 0;
+        this.score = 0;
+        this.currentLevel = 1;
+        this.elapsedTime = 0;
+        this.speedBoostTimer = 0;
+        this.shuffleBag = [];
+        this.lastArchetypeId = null;
+        this.jumpHeld = false;
+        this.jumpBufferTimer = 0;
+
+        this.handleResize();
+        this.resetPlayerPosition();
+        this.nextSpawnX = Math.max(this.virtualWidth + 140, 680);
+        this.updateHud();
+        this.state = 'PLAYING';
+      }
+
+      showMenu() {
+        this.state = 'MENU';
+        this.audio.isPlayingMusic = false;
+        document.getElementById('gameover-screen').classList.add('hidden');
+        document.getElementById('start-screen').classList.remove('hidden');
+      }
+
+      triggerGameOver(reasonText) {
+        if (this.state === 'GAMEOVER') return;
+        this.state = 'GAMEOVER';
+        this.audio.isPlayingMusic = false;
+        this.audio.playCrash();
+
+        if (this.score > this.bestScore) {
+          this.bestScore = this.score;
+          localStorage.setItem('neondash_best', String(this.bestScore));
+        }
+
+        document.getElementById('crash-reason').textContent = reasonText;
+        document.getElementById('final-score').textContent = this.score;
+        document.getElementById('final-best').textContent = this.bestScore;
+        document.getElementById('final-level').textContent = `SVY ${this.currentLevel}`;
+        document.getElementById('gameover-screen').classList.remove('hidden');
+      }
+
+      drawNextArchetype(tier) {
+        const unlocked = OBSTACLE_ARCHETYPES.filter((a) => a.minTier <= tier);
+
+        if (this.shuffleBag.length === 0) {
+          this.shuffleBag = unlocked.map((a) => a.id);
+          for (let i = this.shuffleBag.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [this.shuffleBag[i], this.shuffleBag[j]] = [this.shuffleBag[j], this.shuffleBag[i]];
+          }
+          if (this.shuffleBag.length > 1 && this.shuffleBag[this.shuffleBag.length - 1] === this.lastArchetypeId) {
+            const swapIdx = Math.floor(Math.random() * (this.shuffleBag.length - 1));
+            const lastIdx = this.shuffleBag.length - 1;
+            [this.shuffleBag[lastIdx], this.shuffleBag[swapIdx]] = [this.shuffleBag[swapIdx], this.shuffleBag[lastIdx]];
+          }
+        }
+
+        let pickedId = this.shuffleBag.pop();
+        if (pickedId === this.lastArchetypeId && unlocked.length > 1) {
+          const alternatives = unlocked.filter((a) => a.id !== this.lastArchetypeId);
+          pickedId = alternatives[Math.floor(Math.random() * alternatives.length)].id;
+        }
+
+        this.lastArchetypeId = pickedId;
+        return OBSTACLE_ARCHETYPES.find((a) => a.id === pickedId) || unlocked[0];
+      }
+
+      spawnPattern(levelCfg) {
+        const tier = levelCfg.id;
+        const archetype = this.drawNextArchetype(tier);
+        const startX = this.nextSpawnX;
+        let patternWidth = 120;
+
+        switch (archetype.id) {
+          case 'single_double_spikes': {
+            const count = tier >= 2 && Math.random() > 0.45 ? 2 : 1;
+            this.createSpikes(startX, count);
+            patternWidth = count * 30;
+            break;
+          }
+
+          case 'triple_spike_barrage': {
+            this.createSpikes(startX, 3);
+            patternWidth = 94;
+            break;
+          }
+
+          case 'pad_high_wall': {
+            this.createJumpPad(startX);
+            this.createPlatform(startX + 95, this.groundY - 122, 34, 122);
+            this.createPlatform(startX + 129, this.groundY - 122, 130, 24);
+            patternWidth = 265;
+            break;
+          }
+
+          case 'platform_top_spike': {
+            this.createPlatform(startX, this.groundY - 64, 155, 22);
+            this.createSpikes(startX + 118, 1, this.groundY - 64 - 34);
+            patternWidth = 165;
+            break;
+          }
+
+          case 'low_hover_sawblade': {
+            this.createSawblade(startX, this.groundY - 88, 44);
+            patternWidth = 52;
+            break;
+          }
+
+          case 'needle_eye_corridor': {
+            this.createSpikes(startX + 6, 1);
+            this.createSawblade(startX - 2, this.groundY - 152, 46);
+            patternWidth = 54;
+            break;
+          }
+
+          case 'oscillating_piston': {
+            this.createPiston(startX, 148, 0);
+            if (tier >= 5) {
+              this.createPiston(startX + 155, 148, Math.PI);
+              patternWidth = 210;
+            } else {
+              patternWidth = 58;
+            }
+            break;
+          }
+
+          case 'lava_island_hop': {
+            this.createLavaPit(startX, 270);
+            this.createPlatform(startX + 102, this.groundY - 62, 68, 20);
+            patternWidth = 280;
+            break;
+          }
+
+          case 'pulse_gate_gauntlet': {
+            this.createPulseGate(startX);
+            this.createSpikes(startX + 145, 2);
+            this.createPlatform(startX + 275, this.groundY - 66, 120, 22);
+            this.createSpikes(startX + 455, 2);
+            patternWidth = 520;
+            break;
+          }
+        }
+
+        const firstNewEntity = this.entities[this.entities.length - 1];
+        if (firstNewEntity) {
+          firstNewEntity.mechanicLabel = archetype.label;
+        }
+
+        const tierSpan = Math.max(1, levelCfg.maxDist - levelCfg.minDist);
+        const tierProgress = Math.min(1, Math.max(0, (this.distance - levelCfg.minDist) / tierSpan));
+        const dynamicGap =
+          (levelCfg.gapMax - tierProgress * (levelCfg.gapMax - levelCfg.gapMin)) +
+          Math.random() * 45;
+
+        this.nextSpawnX = startX + patternWidth + dynamicGap;
+      }
+
+      createSpikes(x, count, customY = null) {
+        const w = count * 30 - (count - 1) * 4;
+        const h = 34;
+        const y = customY !== null ? customY : this.groundY - h;
+        const el = document.createElement('div');
+        el.className = 'entity spike-cluster';
+        el.style.width = `calc(var(--unit) * ${w})`;
+        el.style.height = `calc(var(--unit) * ${h})`;
+
+        for (let i = 0; i < count; i++) {
+          const spike = document.createElement('div');
+          spike.className = 'laser-spike';
+          el.appendChild(spike);
+        }
+
+        this.worldLayer.appendChild(el);
+        this.entities.push({
+          type: 'spike',
+          el,
+          x,
+          y,
+          w,
+          h,
+          padX: 7,
+          padY: 8
+        });
+      }
+
+      createSawblade(x, y, size) {
+        const el = document.createElement('div');
+        el.className = 'entity sawblade';
+        el.style.width = `calc(var(--unit) * ${size})`;
+        el.style.height = `calc(var(--unit) * ${size})`;
+        this.worldLayer.appendChild(el);
+
+        this.entities.push({
+          type: 'saw',
+          el,
+          x,
+          y,
+          w: size,
+          h: size,
+          padX: 8,
+          padY: 8
+        });
+      }
+
+      createJumpPad(x) {
+        const w = 38;
+        const h = 14;
+        const el = document.createElement('div');
+        el.className = 'entity jump-pad';
+        el.style.width = `calc(var(--unit) * ${w})`;
+        el.style.height = `calc(var(--unit) * ${h})`;
+        this.worldLayer.appendChild(el);
+
+        this.entities.push({
+          type: 'pad',
+          el,
+          x,
+          y: this.groundY - h,
+          w,
+          h,
+          triggered: false
+        });
+      }
+
+      createPlatform(x, y, w, h) {
+        const el = document.createElement('div');
+        el.className = 'entity platform-block';
+        el.style.width = `calc(var(--unit) * ${w})`;
+        el.style.height = `calc(var(--unit) * ${h})`;
+        this.worldLayer.appendChild(el);
+
+        this.entities.push({
+          type: 'platform',
+          el,
+          x,
+          y,
+          w,
+          h
+        });
+      }
+
+      createLavaPit(x, w) {
+        const h = 24;
+        const el = document.createElement('div');
+        el.className = 'entity lava-pit';
+        el.style.width = `calc(var(--unit) * ${w})`;
+        el.style.height = `calc(var(--unit) * ${h})`;
+        this.worldLayer.appendChild(el);
+
+        this.entities.push({
+          type: 'lava',
+          el,
+          x,
+          y: this.groundY - 8,
+          w,
+          h,
+          padX: 6,
+          padY: 2
+        });
+      }
+
+      createPiston(x, maxExt, phase) {
+        const w = 44;
+        const el = document.createElement('div');
+        el.className = 'entity plasma-piston';
+        el.style.width = `calc(var(--unit) * ${w})`;
+        el.innerHTML = `<div class="piston-rod"></div><div class="piston-head"></div>`;
+        this.worldLayer.appendChild(el);
+
+        this.entities.push({
+          type: 'piston',
+          el,
+          x,
+          y: 0,
+          w,
+          h: 90,
+          baseH: Math.max(75, this.groundY - 125),
+          amp: Math.min(maxExt * 0.45, 68),
+          phase
+        });
+      }
+
+      createPulseGate(x) {
+        const w = 32;
+        const h = 92;
+        const y = this.groundY - h;
+        const el = document.createElement('div');
+        el.className = 'entity pulse-gate';
+        el.style.width = `calc(var(--unit) * ${w})`;
+        el.style.height = `calc(var(--unit) * ${h})`;
+        this.worldLayer.appendChild(el);
+
+        this.entities.push({
+          type: 'gate',
+          el,
+          x,
+          y,
+          w,
+          h,
+          triggered: false
+        });
+      }
+
+      loop(timestamp) {
+        if (!this.lastTime) this.lastTime = timestamp;
+        const dt = Math.min(0.05, (timestamp - this.lastTime) / 1000);
+        this.lastTime = timestamp;
+
+        if (this.state === 'PLAYING') {
+          this.update(dt);
+        }
+
+        requestAnimationFrame((t) => this.loop(t));
+      }
+
+      update(dt) {
+        this.elapsedTime += dt;
+        if (this.speedBoostTimer > 0) this.speedBoostTimer -= dt;
+
+        const lvlCfg = this.getCurrentLevelConfig();
+        if (lvlCfg.id !== this.currentLevel) {
+          this.currentLevel = lvlCfg.id;
+          this.audio.playLevelUp();
+          this.showLevelBanner(lvlCfg);
+        }
+
+        const tierSpan = Math.max(1, lvlCfg.maxDist - lvlCfg.minDist);
+        const tierProgress = Math.min(1, Math.max(0, (this.distance - lvlCfg.minDist) / tierSpan));
+        const smoothSpeed = lvlCfg.baseSpeed + (lvlCfg.maxSpeed - lvlCfg.baseSpeed) * tierProgress;
+        const activeSpeed = this.speedBoostTimer > 0 ? smoothSpeed * 1.26 : smoothSpeed;
+
+        this.audio.updateMusic(dt, this.currentLevel, () => {
+          this.beatPulse.style.opacity = '0.2';
+          setTimeout(() => { this.beatPulse.style.opacity = '0.06'; }, 90);
+        });
+
+        const dx = activeSpeed * dt;
+        this.distance += dx;
+        this.score = Math.floor(this.distance / 10);
+
+        this.bgScroll -= dx * 0.25 * this.scale;
+        this.skylineScroll -= dx * 0.12 * this.scale;
+        this.bgGrid.style.backgroundPosition = `${this.bgScroll}px 0px`;
+        this.bgSkyline.style.backgroundPosition = `${this.skylineScroll}px 0px`;
+
+        this.nextSpawnX -= dx;
+        if (this.nextSpawnX < this.virtualWidth + 240) {
+          this.spawnPattern(lvlCfg);
+        }
+
+        if (this.jumpBufferTimer > 0) this.jumpBufferTimer -= dt;
+        if (this.player.onGround && (this.jumpHeld || this.jumpBufferTimer > 0)) {
+          this.player.vy = this.JUMP_VELOCITY;
+          this.player.onGround = false;
+          this.jumpBufferTimer = 0;
+          this.audio.playJump();
+        }
+
+        const prevY = this.player.y;
+        this.player.vy += this.GRAVITY * dt;
+        this.player.y += this.player.vy * dt;
+        this.player.onGround = false;
+
+        if (this.player.y + this.PLAYER_SIZE >= this.groundY) {
+          this.player.y = this.groundY - this.PLAYER_SIZE;
+          this.player.vy = 0;
+          this.player.onGround = true;
+        }
+
+        const pLeft = this.player.x;
+        const pRight = this.player.x + this.PLAYER_SIZE;
+        const pTop = this.player.y;
+        const pBottom = this.player.y + this.PLAYER_SIZE;
+        const prevBottom = prevY + this.PLAYER_SIZE;
+        let nextUpcomingLabel = null;
+
+        for (let i = this.entities.length - 1; i >= 0; i--) {
+          const ent = this.entities[i];
+          ent.x -= dx;
+
+          if (ent.mechanicLabel && ent.x + ent.w >= pLeft) {
+            nextUpcomingLabel = ent.mechanicLabel;
+          }
+
+          if (ent.type === 'piston') {
+            ent.h = ent.baseH + Math.sin(this.elapsedTime * 4.2 + ent.phase) * ent.amp;
+            ent.el.style.height = `calc(var(--unit) * ${ent.h})`;
+          }
+
+          if (ent.x + ent.w < -120) {
+            ent.el.remove();
+            this.entities.splice(i, 1);
+            continue;
+          }
+
+          ent.el.style.transform = `translate3d(${ent.x * this.scale}px, ${ent.y * this.scale}px, 0)`;
+
+          if (ent.type === 'platform') {
+            const overlapX = pRight - 4 > ent.x && pLeft + 4 < ent.x + ent.w;
+            if (overlapX) {
+              if (this.player.vy >= 0 && prevBottom <= ent.y + 12 && pBottom >= ent.y) {
+                this.player.y = ent.y - this.PLAYER_SIZE;
+                this.player.vy = 0;
+                this.player.onGround = true;
+              } else if (pBottom > ent.y + 10 && pTop < ent.y + ent.h - 4) {
+                this.triggerGameOver('Yüzer Bariyere Çarptın');
+                return;
+              }
+            }
+          } else if (ent.type === 'pad') {
+            if (pRight > ent.x && pLeft < ent.x + ent.w && pBottom >= ent.y && pTop < ent.y + ent.h) {
+              this.player.vy = this.PAD_VELOCITY;
+              this.player.onGround = false;
+              if (!ent.triggered) {
+                ent.triggered = true;
+                this.audio.playPadBoost();
+              }
+            }
+          } else if (ent.type === 'gate') {
+            if (pRight > ent.x && pLeft < ent.x + ent.w && pBottom >= ent.y && pTop < ent.y + ent.h) {
+              if (!ent.triggered) {
+                ent.triggered = true;
+                this.speedBoostTimer = 1.65;
+                this.audio.playPadBoost();
+              }
+            }
+          } else {
+            const padX = ent.padX || 5;
+            const padY = ent.padY || 5;
+            const hitX = pRight - padX > ent.x + padX && pLeft + padX < ent.x + ent.w - padX;
+            const hitY = pBottom - padY > ent.y + padY && pTop + padY < ent.y + ent.h - padY;
+
+            if (hitX && hitY) {
+              const labels = {
+                spike: 'Lazer Dikenine Çarptın',
+                saw: 'Döner Plazma Testeresine Yakalandın',
+                lava: 'Lav Çukuruna Düştün',
+                piston: 'Plazma Pistonu Altında Ezildin'
+              };
+              this.triggerGameOver(labels[ent.type] || 'Engel Çarpışması');
+              return;
+            }
+          }
+        }
+
+        if (nextUpcomingLabel) {
+          this.upcomingMechanicLabel = nextUpcomingLabel;
+        }
+
+        if (!this.player.onGround) {
+          this.player.rotation += 410 * dt;
+        } else {
+          const targetRot = Math.round(this.player.rotation / 90) * 90;
+          this.player.rotation += (targetRot - this.player.rotation) * Math.min(1, dt * 24);
+        }
+
+        this.trailTimer += dt;
+        if (this.trailTimer >= 0.025) {
+          this.trailTimer = 0;
+          this.spawnTrailParticle();
+        }
+
+        this.renderPlayer();
+        this.updateHud(lvlCfg);
+      }
+
+      renderPlayer() {
+        const px = this.player.x * this.scale;
+        const py = this.player.y * this.scale;
+        this.playerEl.style.transform = `translate3d(${px}px, ${py}px, 0)`;
+        this.playerBody.style.transform = `rotate(${this.player.rotation}deg)`;
+      }
+
+      spawnTrailParticle() {
+        const dot = document.createElement('div');
+        dot.className = 'trail-dot';
+        const size = 10 + Math.random() * 6;
+        dot.style.width = `calc(var(--unit) * ${size})`;
+        dot.style.height = `calc(var(--unit) * ${size})`;
+
+        const startX = (this.player.x + 8) * this.scale;
+        const startY = (this.player.y + this.PLAYER_SIZE * 0.5 - size * 0.5) * this.scale;
+        dot.style.transform = `translate3d(${startX}px, ${startY}px, 0)`;
+        dot.style.opacity = '0.75';
+        this.worldLayer.appendChild(dot);
+
+        requestAnimationFrame(() => {
+          dot.style.transition = 'transform 0.28s linear, opacity 0.28s linear';
+          dot.style.transform = `translate3d(${startX - 42 * this.scale}px, ${startY}px, 0) scale(0.2)`;
+          dot.style.opacity = '0';
+        });
+
+        setTimeout(() => dot.remove(), 300);
+      }
+
+      getCurrentLevelConfig() {
+        for (let i = LEVELS.length - 1; i >= 0; i--) {
+          if (this.distance >= LEVELS[i].minDist) return LEVELS[i];
+        }
+        return LEVELS[0];
+      }
+
+      showLevelBanner(lvlCfg) {
+        const banner = document.getElementById('level-banner');
+        document.getElementById('level-banner-title').textContent = `SEVİYE ${lvlCfg.id} // ${lvlCfg.name}`;
+        banner.classList.add('show');
+        setTimeout(() => banner.classList.remove('show'), 2200);
+      }
+
+      updateHud(lvlCfg = LEVELS[0]) {
+        document.getElementById('hud-score').textContent = this.score;
+        document.getElementById('hud-best').textContent = Math.max(this.score, this.bestScore);
+        document.getElementById('hud-level').textContent = `SVY ${lvlCfg.id} • ${lvlCfg.name}`;
+        document.getElementById('hud-tier-badge').textContent = `KADEME ${lvlCfg.id}/${LEVELS.length}`;
+        document.getElementById('hud-incoming-mech').textContent = `SIRADAKİ: ${this.upcomingMechanicLabel}`;
+
+        const span = lvlCfg.maxDist - lvlCfg.minDist;
+        const pct = Math.min(100, Math.max(0, Math.floor(((this.distance - lvlCfg.minDist) / span) * 100)));
+        document.getElementById('hud-pct').textContent = `${pct}%`;
+        document.getElementById('progress-fill').style.width = `${pct}%`;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.neonDash = new NeonDashGame();
+    });
+  </script>
+</body>
+</html>
